@@ -145,6 +145,14 @@ def export(model):
     help="Enable byte-level BPE for CJK and other multi-byte text.",
 )
 @click.option(
+    "--byte-fallback",
+    is_flag=True,
+    default=False,
+    help="Enable byte fallback: unknown characters are decomposed into UTF-8 "
+    "byte tokens (<0x00>...<0xFF>). These 256 byte tokens are included "
+    "in the vocabulary.",
+)
+@click.option(
     "--user-defined-symbols",
     type=str,
     default=None,
@@ -160,6 +168,7 @@ def train_bpe_model(
     model_type,
     input_sentence_size,
     byte_bpe,
+    byte_fallback,
     user_defined_symbols,
 ):
     """
@@ -169,7 +178,17 @@ def train_bpe_model(
     The reserved symbols (<blk>, <sos>, <eos>, <pad>) are always included
     and appear first. Additional user-defined symbols can be specified via
     --user-defined-symbols and are appended after the reserved ones.
+
+    With --byte-fallback, 256 byte tokens (<0x00>...<0xFF>) are added to the
+    vocabulary, so --vocab-size should include them.
     """
+    if byte_bpe and byte_fallback:
+        logging.warning(
+            "--byte-fallback is not needed with --byte-bpe: byte-bpe already "
+            "encodes text into bytes before training, so the <0xXX> fallback "
+            "tokens will never be used (they still occupy 256 vocab slots)."
+        )
+
     model_prefix = f"{output_dir}/{model_type}_{vocab_size}"
 
     output_dir = Path(output_dir)
@@ -220,6 +239,7 @@ def train_bpe_model(
             unk_id=unk_id,
             bos_id=-1,
             eos_id=-1,
+            byte_fallback=byte_fallback,
         )
         if byte_bpe:
             import os
